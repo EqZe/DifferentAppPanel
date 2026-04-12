@@ -156,12 +156,20 @@ const AppContent: React.FC = () => {
             )}
             <p className="text-[10px] font-mono text-slate-400 mt-2 italic">Ensure Row Level Security (RLS) policies allow reading from the user_role table.</p>
           </div>
-          <button 
-            onClick={() => supabase.auth.signOut()}
-            className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold hover:bg-slate-800 transition-all"
-          >
-            Sign Out
-          </button>
+          <div className="flex flex-col gap-3">
+            <button 
+              onClick={() => window.location.reload()}
+              className="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100"
+            >
+              Refresh Session
+            </button>
+            <button 
+              onClick={() => supabase.auth.signOut()}
+              className="w-full py-4 bg-slate-100 text-slate-600 rounded-2xl font-bold hover:bg-slate-200 transition-all"
+            >
+              Sign Out
+            </button>
+          </div>
         </div>
       </div>
     );
