@@ -65,6 +65,7 @@ const SidebarItem: React.FC<{
 );
 
 const AppContent: React.FC = () => {
+  console.log("KEY:", import.meta.env.VITE_GEMINI_API_KEY);
   const location = useLocation();
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
