@@ -1,7 +1,18 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+let genAI: GoogleGenAI | null = null;
+
+function getGenAI() {
+  if (!genAI) {
+    const apiKey = import.meta.env.VITE_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      throw new Error("Gemini API Key is missing. Please set VITE_GEMINI_API_KEY in your environment variables.");
+    }
+    genAI = new GoogleGenAI({ apiKey });
+  }
+  return genAI;
+}
 
 const postSchema = {
   type: Type.OBJECT,
@@ -40,7 +51,7 @@ const postSchema = {
 
 export const generateContentSummary = async (content: string) => {
   try {
-    const response = await ai.models.generateContent({
+    const response = await getGenAI().models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: `Summarize the following text in exactly 2 short sentences for a meta description: "${content}"`,
     });
@@ -53,7 +64,7 @@ export const generateContentSummary = async (content: string) => {
 
 export const suggestTasksFromPost = async (title: string, content: string) => {
   try {
-    const response = await ai.models.generateContent({
+    const response = await getGenAI().models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: `Based on this blog post titled "${title}", suggest 3 action items or tasks to promote it. Return only a bulleted list.`,
     });
@@ -107,7 +118,7 @@ Return ONLY valid JSON.
   `;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await getGenAI().models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: `CSV DATA:\n${sanitizedCsv}\n\nINSTRUCTIONS:\n${systemInstruction}`,
       config: {
@@ -163,7 +174,7 @@ export const generateAIPosts = async (pdfText: string, categories: any[]) => {
   `;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await getGenAI().models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: `PDF TEXT:\n${pdfText.substring(0, 30000)}\n\nINSTRUCTIONS:\n${systemInstruction}`,
       config: {
@@ -211,7 +222,7 @@ export const verifyAndCompletePosts = async (pdfText: string, currentPosts: any[
   `;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await getGenAI().models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: `ORIGINAL PDF TEXT:\n${pdfText.substring(0, 30000)}\n\nCURRENT POSTS JSON:\n${JSON.stringify(currentPosts)}\n\nINSTRUCTIONS:\n${systemInstruction}`,
       config: {
@@ -281,7 +292,7 @@ export const reconstructPostContent = async (title: string, blocks: any[]) => {
   `;
 
   try {
-    const response = await ai.models.generateContent({
+    const response = await getGenAI().models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: `ORIGINAL TITLE: ${title}\n\nORIGINAL BLOCKS JSON:\n${JSON.stringify(blocks)}\n\nINSTRUCTIONS:\n${systemInstruction}`,
       config: {
