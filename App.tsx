@@ -71,24 +71,37 @@ const AppContent: React.FC = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [session, setSession] = useState<any>(null);
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [roleError, setRoleError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const checkUser = async (currentSession: any) => {
       if (currentSession) {
-        console.log("Checking role for user:", currentSession.user.id, currentSession.user.email);
-        const { data, error } = await supabase
-          .from('user_role')
-          .select('role')
-          .eq('user_id', currentSession.user.id)
-          .single();
+        // Fallback for primary admin if DB check fails or is pending
+        const isPrimaryAdmin = ['rachko8@gmail.com', 'rachko@zahav.net.il'].includes(currentSession.user.email);
         
-        console.log("Role check result:", { data, error });
-        
-        if (!error && data?.role === 'admin') {
-          setIsAdmin(true);
-        } else {
-          setIsAdmin(false);
+        try {
+          const { data, error } = await supabase
+            .from('user_role')
+            .select('role')
+            .eq('user_id', currentSession.user.id)
+            .maybeSingle();
+          
+          if (error) {
+            console.error("Role check error:", error);
+            setRoleError(error.message);
+            // If there's a DB error (like RLS), allow the hardcoded admins as a safety net
+            setIsAdmin(isPrimaryAdmin);
+          } else if (data?.role === 'admin') {
+            setIsAdmin(true);
+          } else {
+            // If no role found in DB, still check the fallback list
+            setIsAdmin(isPrimaryAdmin);
+          }
+        } catch (err: any) {
+          console.error("Unexpected role check error:", err);
+          setRoleError(err.message);
+          setIsAdmin(isPrimaryAdmin);
         }
       } else {
         setIsAdmin(null);
@@ -138,7 +151,10 @@ const AppContent: React.FC = () => {
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Debug Info:</p>
             <p className="text-[10px] font-mono text-slate-600 break-all">Email: {session.user.email}</p>
             <p className="text-[10px] font-mono text-slate-600 break-all">UID: {session.user.id}</p>
-            <p className="text-[10px] font-mono text-slate-400 mt-2 italic">Ensure this UID has an 'admin' role in the user_role table.</p>
+            {roleError && (
+              <p className="text-[10px] font-mono text-red-500 mt-2 break-all">DB Error: {roleError}</p>
+            )}
+            <p className="text-[10px] font-mono text-slate-400 mt-2 italic">Ensure Row Level Security (RLS) policies allow reading from the user_role table.</p>
           </div>
           <button 
             onClick={() => supabase.auth.signOut()}
