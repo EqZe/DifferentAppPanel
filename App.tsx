@@ -70,16 +70,37 @@ const AppContent: React.FC = () => {
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [session, setSession] = useState<any>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const checkUser = async (currentSession: any) => {
+      if (currentSession) {
+        const { data, error } = await supabase
+          .from('user_role')
+          .select('role')
+          .eq('user_id', currentSession.user.id)
+          .single();
+        
+        if (!error && data?.role === 'admin') {
+          setIsAdmin(true);
+        } else {
+          setIsAdmin(false);
+        }
+      } else {
+        setIsAdmin(null);
+      }
+      setLoading(false);
+    };
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      setLoading(false);
+      checkUser(session);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
+      checkUser(session);
     });
 
     return () => subscription.unsubscribe();
@@ -101,7 +122,7 @@ const AppContent: React.FC = () => {
     );
   }
 
-  if (session && session.user.email !== 'rachko8@gmail.com') {
+  if (session && isAdmin === false) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
         <div className="bg-white p-8 rounded-3xl shadow-xl max-w-md w-full text-center">

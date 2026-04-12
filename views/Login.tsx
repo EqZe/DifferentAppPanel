@@ -73,12 +73,6 @@ const Login: React.FC<LoginProps> = ({ onSuccess }) => {
     setSecurityStatus('Authenticating...');
 
     try {
-      // Restriction: Only specifically authorized users can log in
-      const allowedEmails = ['rachko8@gmail.com'];
-      if (!allowedEmails.includes(email.toLowerCase())) {
-        throw new Error("Access Denied: Your account is not authorized to access this panel.");
-      }
-
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email,
         password,
