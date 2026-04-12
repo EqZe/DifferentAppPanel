@@ -76,11 +76,14 @@ const AppContent: React.FC = () => {
   useEffect(() => {
     const checkUser = async (currentSession: any) => {
       if (currentSession) {
+        console.log("Checking role for user:", currentSession.user.id, currentSession.user.email);
         const { data, error } = await supabase
           .from('user_role')
           .select('role')
           .eq('user_id', currentSession.user.id)
           .single();
+        
+        console.log("Role check result:", { data, error });
         
         if (!error && data?.role === 'admin') {
           setIsAdmin(true);
@@ -130,7 +133,13 @@ const AppContent: React.FC = () => {
             <X size={32} />
           </div>
           <h1 className="text-2xl font-black text-slate-900 mb-2 uppercase tracking-tight">Access Denied</h1>
-          <p className="text-slate-500 mb-8">Your account is not authorized to access the admin panel. Please contact the administrator.</p>
+          <p className="text-slate-500 mb-4">Your account is not authorized to access the admin panel.</p>
+          <div className="bg-slate-50 p-4 rounded-2xl mb-8 text-left overflow-hidden">
+            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Debug Info:</p>
+            <p className="text-[10px] font-mono text-slate-600 break-all">Email: {session.user.email}</p>
+            <p className="text-[10px] font-mono text-slate-600 break-all">UID: {session.user.id}</p>
+            <p className="text-[10px] font-mono text-slate-400 mt-2 italic">Ensure this UID has an 'admin' role in the user_role table.</p>
+          </div>
           <button 
             onClick={() => supabase.auth.signOut()}
             className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold hover:bg-slate-800 transition-all"
