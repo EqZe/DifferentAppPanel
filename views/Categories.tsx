@@ -1,12 +1,13 @@
 
 import React, { useState, useEffect } from 'react';
-import { Plus, FolderPlus, Trash2, Pencil, Tags, Loader2, X, Circle, CheckCircle2, ListOrdered, Link2, Hash } from 'lucide-react';
+import { Plus, FolderPlus, Trash2, Pencil, Tags, Loader2, X, Circle, CheckCircle2, ListOrdered, Link2, Hash, AlertCircle } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { Category } from '../types';
 
 const CategoriesView: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Partial<Category> | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -16,10 +17,19 @@ const CategoriesView: React.FC = () => {
   }, []);
 
   const fetchData = async () => {
-    setIsLoading(true);
-    const { data } = await supabase.from('categories').select('*').order('display_order');
-    if (data) setCategories(data);
-    setIsLoading(false);
+    try {
+      setIsLoading(true);
+      setError(null);
+      const { data, error } = await supabase.from('categories').select('*').order('display_order');
+      if (error) throw error;
+      if (data) setCategories(data);
+    } catch (err: any) {
+      console.error('Category Fetch Error:', err);
+      const message = err.message?.includes('fetch') ? "Network connection failure. Please check your internet connection." : err.message;
+      setError(message || "Failed to load categories.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -52,16 +62,36 @@ const CategoriesView: React.FC = () => {
     setIsSaving(false);
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this category?')) return;
-    const { error } = await supabase.from('categories').delete().eq('id', id);
-    if (!error) setCategories((categories || []).filter(c => c.id !== id));
+  const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDelete = (id: string) => {
+    setDeletingCategoryId(id);
+    setDeleteError(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!deletingCategoryId) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      const { error } = await supabase.from('categories').delete().eq('id', deletingCategoryId);
+      if (error) throw error;
+      setCategories((categories || []).filter(c => c.id !== deletingCategoryId));
+      setDeletingCategoryId(null);
+    } catch (err: any) {
+      console.error('Delete Error:', err);
+      setDeleteError(err.message || "Failed to delete category.");
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   if (isLoading) return (
     <div className="p-20 flex flex-col items-center justify-center gap-4 font-['Heebo']">
       <Loader2 className="animate-spin text-indigo-600" size={40} />
-      <p className="text-slate-400 font-bold uppercase text-[10px] tracking-[0.2em]">Resolving Taxonomy Nodes...</p>
+      <p className="text-slate-400 font-bold uppercase text-[10px] tracking-[0.2em]">Loading Categories...</p>
     </div>
   );
 
@@ -80,6 +110,21 @@ const CategoriesView: React.FC = () => {
           <span>Add Category</span>
         </button>
       </header>
+
+      {error && (
+        <div className="bg-red-50 border border-red-100 text-red-600 p-6 rounded-[2rem] flex items-center gap-4 animate-in slide-in-from-top-4 shadow-sm">
+          <AlertCircle size={24} className="shrink-0" />
+          <div className="flex-1">
+            <p className="text-xs font-black uppercase tracking-widest leading-relaxed">{error}</p>
+          </div>
+          <button 
+            onClick={fetchData}
+            className="px-4 py-2 bg-red-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-red-700 transition-all shadow-lg shadow-red-100"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <div className="bg-white rounded-[2rem] border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
@@ -171,6 +216,43 @@ const CategoriesView: React.FC = () => {
                 {isSaving ? 'Saving...' : 'Save Category'}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Delete Confirmation Modal */}
+      {deletingCategoryId && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 font-['Heebo']">
+          <div className="bg-white rounded-[2.5rem] w-full max-w-md shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white/20">
+            <div className="p-8 text-center">
+              <div className="w-20 h-20 bg-red-50 text-red-500 rounded-3xl flex items-center justify-center mx-auto mb-6">
+                <Trash2 size={40} />
+              </div>
+              <h3 className="text-xl font-black text-slate-800 uppercase tracking-widest mb-2">Delete Category?</h3>
+              <p className="text-slate-500 text-sm mb-8">This action cannot be undone. Any posts assigned to this category may become uncategorized.</p>
+              
+              {deleteError && (
+                <div className="mb-6 p-4 bg-red-50 border border-red-100 rounded-2xl text-red-600 text-[10px] font-black uppercase tracking-widest">
+                  {deleteError}
+                </div>
+              )}
+
+              <div className="flex gap-4">
+                <button 
+                  onClick={() => setDeletingCategoryId(null)}
+                  className="flex-1 px-8 py-4 rounded-2xl font-black uppercase tracking-widest text-slate-400 hover:bg-slate-50 transition-all"
+                >
+                  Cancel
+                </button>
+                <button 
+                  onClick={confirmDelete}
+                  disabled={isDeleting}
+                  className="flex-1 bg-red-600 text-white px-8 py-4 rounded-2xl font-black uppercase tracking-widest hover:bg-red-700 transition-all shadow-xl shadow-red-100 flex items-center justify-center gap-2"
+                >
+                  {isDeleting ? <Loader2 size={18} className="animate-spin" /> : <Trash2 size={18} />}
+                  <span>{isDeleting ? 'Deleting...' : 'Delete'}</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

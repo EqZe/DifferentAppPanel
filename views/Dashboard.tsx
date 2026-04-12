@@ -1,59 +1,112 @@
 
 import React, { useEffect, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Users, FileText, CheckCircle2, TrendingUp, TrendingDown, Clock, Loader2, AlertTriangle, Activity } from 'lucide-react';
+import { Users, FileText, CheckCircle2, TrendingUp, TrendingDown, Clock, Loader2, AlertTriangle, Activity, Database, CheckCircle, Settings } from 'lucide-react';
 import { supabase } from '../supabaseClient';
-
-const DATA_VISITS = [
-  { name: 'Mon', visits: 4000, posts: 2400 },
-  { name: 'Tue', visits: 3000, posts: 1398 },
-  { name: 'Wed', visits: 2000, posts: 9800 },
-  { name: 'Thu', visits: 2780, posts: 3908 },
-  { name: 'Fri', visits: 1890, posts: 4800 },
-  { name: 'Sat', visits: 2390, posts: 3800 },
-  { name: 'Sun', visits: 3490, posts: 4300 },
-];
+import { seedOperationalData } from '../utils/seedData';
 
 const DashboardView: React.FC = () => {
   const [stats, setStats] = useState({
     users: 0,
     posts: 0,
     tasks: 0,
-    avgSession: '4m 32s'
+    userTasks: 0,
+    usersChange: 0,
+    postsChange: 0,
+    tasksChange: 0,
+    userTasksChange: 0
   });
+  const [chartData, setChartData] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [isSeeding, setIsSeeding] = useState(false);
+  const [seedSuccess, setSeedSuccess] = useState(false);
 
   useEffect(() => {
     fetchStats();
   }, []);
+
+  const handleSeed = async () => {
+    setIsSeeding(true);
+    const success = await seedOperationalData();
+    if (success) {
+      setSeedSuccess(true);
+      await fetchStats();
+      setTimeout(() => setSeedSuccess(false), 5000);
+    }
+    setIsSeeding(false);
+  };
+
+  const calculateChange = (current: number, previous: number) => {
+    if (previous === 0) return current > 0 ? 100 : 0;
+    return Math.round(((current - previous) / previous) * 100 * 10) / 10;
+  };
 
   const fetchStats = async () => {
     try {
       setIsLoading(true);
       setError(null);
 
-      const userTables = ['users', 'profiles', 'user_roles', 'staff'];
-      let userCount = 0;
-      
-      for (const table of userTables) {
-        const { count, error: countErr } = await supabase.from(table).select('*', { count: 'exact', head: true });
-        if (!countErr && count !== null) {
-          userCount = count;
-          break;
-        }
-      }
+      const now = new Date();
+      const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
-      const [postsRes, tasksRes] = await Promise.all([
+      // Fetch counts
+      const [usersRes, postsRes, tasksRes, userTasksRes] = await Promise.all([
+        supabase.from('users').select('*', { count: 'exact', head: true }),
         supabase.from('posts').select('*', { count: 'exact', head: true }),
-        supabase.from('tasks_metadata').select('*', { count: 'exact', head: true })
+        supabase.from('tasks_metadata').select('*', { count: 'exact', head: true }),
+        supabase.from('user_tasks').select('*', { count: 'exact', head: true })
       ]);
 
+      // Fetch recent items for trends
+      const [recentUsers, prevUsers, recentPosts, prevPosts, recentTasks, prevTasks, recentUserTasks, prevUserTasks] = await Promise.all([
+        supabase.from('users').select('created_at').gte('created_at', sevenDaysAgo.toISOString()),
+        supabase.from('users').select('created_at').gte('created_at', fourteenDaysAgo.toISOString()).lt('created_at', sevenDaysAgo.toISOString()),
+        supabase.from('posts').select('created_at').gte('created_at', sevenDaysAgo.toISOString()),
+        supabase.from('posts').select('created_at').gte('created_at', fourteenDaysAgo.toISOString()).lt('created_at', sevenDaysAgo.toISOString()),
+        supabase.from('tasks_metadata').select('created_at').gte('created_at', sevenDaysAgo.toISOString()),
+        supabase.from('tasks_metadata').select('created_at').gte('created_at', fourteenDaysAgo.toISOString()).lt('created_at', sevenDaysAgo.toISOString()),
+        supabase.from('user_tasks').select('created_at').gte('created_at', sevenDaysAgo.toISOString()),
+        supabase.from('user_tasks').select('created_at').gte('created_at', fourteenDaysAgo.toISOString()).lt('created_at', sevenDaysAgo.toISOString())
+      ]);
+
+      // Process chart data
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const last7Days = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date();
+        d.setDate(d.getDate() - (6 - i));
+        return {
+          date: d.toISOString().split('T')[0],
+          name: days[d.getDay()],
+          posts: 0,
+          tasks: 0
+        };
+      });
+
+      recentPosts.data?.forEach(p => {
+        const date = p.created_at.split('T')[0];
+        const day = last7Days.find(d => d.date === date);
+        if (day) day.posts++;
+      });
+
+      recentUserTasks.data?.forEach(t => {
+        const date = t.created_at.split('T')[0];
+        const day = last7Days.find(d => d.date === date);
+        if (day) day.tasks++;
+      });
+
+      setChartData(last7Days);
       setStats({
-        users: userCount,
+        users: usersRes.count || 0,
         posts: postsRes.count || 0,
         tasks: tasksRes.count || 0,
-        avgSession: '5m 12s'
+        userTasks: userTasksRes.count || 0,
+        usersChange: calculateChange(recentUsers.data?.length || 0, prevUsers.data?.length || 0),
+        postsChange: calculateChange(recentPosts.data?.length || 0, prevPosts.data?.length || 0),
+        tasksChange: calculateChange(recentTasks.data?.length || 0, prevTasks.data?.length || 0),
+        userTasksChange: calculateChange(recentUserTasks.data?.length || 0, prevUserTasks.data?.length || 0)
       });
     } catch (err: any) {
       console.error('Error fetching dashboard stats:', err);
@@ -69,7 +122,7 @@ const DashboardView: React.FC = () => {
         <div className="p-6 bg-red-50 text-red-500 rounded-[2rem] shadow-xl shadow-red-100/50">
           <AlertTriangle size={48} />
         </div>
-        <h2 className="text-2xl font-black text-slate-800 tracking-tight">Telemetry Interruption</h2>
+        <h2 className="text-2xl font-black text-slate-800 tracking-tight">System Status</h2>
         <p className="text-slate-500 max-w-md text-sm font-medium">{error}</p>
         <button onClick={fetchStats} className="px-8 py-3 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 flex items-center gap-2"><Activity size={18} /> Reconnect</button>
       </div>
@@ -81,25 +134,41 @@ const DashboardView: React.FC = () => {
       <header className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Analytics Command</h1>
-          <p className="text-slate-500 text-sm">Real-time telemetry from Nexus Cloud clusters.</p>
+          <p className="text-slate-500 text-sm">Real-time status from cloud servers.</p>
         </div>
-        <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100 shadow-sm">
-          <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
-          <span className="text-[10px] font-black uppercase tracking-widest">Live Feed</span>
+        <div className="flex items-center gap-4">
+          {seedSuccess && (
+            <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100 animate-in slide-in-from-right-4">
+              <CheckCircle size={16} />
+              <span className="text-[10px] font-black uppercase tracking-widest">Data Seeded</span>
+            </div>
+          )}
+          <button 
+            onClick={handleSeed}
+            disabled={isSeeding}
+            className="flex items-center gap-3 bg-slate-900 text-white px-6 py-3 rounded-2xl font-black uppercase tracking-widest hover:bg-indigo-600 disabled:opacity-50 transition-all shadow-xl shadow-indigo-200/20 active:scale-95"
+          >
+            {isSeeding ? <Loader2 className="animate-spin" size={18} /> : <Database size={18} />}
+            {isSeeding ? 'Seeding...' : 'Seed Operational Data'}
+          </button>
+          <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100 shadow-sm">
+            <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
+            <span className="text-[10px] font-black uppercase tracking-widest">Live Feed</span>
+          </div>
         </div>
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard label="Operational Staff" value={isLoading ? '...' : stats.users.toLocaleString()} change={+12.5} icon={<Users className="text-blue-600" size={24} />} />
-        <StatCard label="Active Content" value={isLoading ? '...' : stats.posts.toLocaleString()} change={+4.2} icon={<FileText className="text-indigo-600" size={24} />} />
-        <StatCard label="Metadata Tasks" value={isLoading ? '...' : stats.tasks.toLocaleString()} change={-2.1} icon={<CheckCircle2 className="text-emerald-600" size={24} />} />
-        <StatCard label="Avg. Engagement" value={stats.avgSession} change={+18.3} icon={<Clock className="text-orange-600" size={24} />} />
+        <StatCard label="All Users" value={isLoading ? '...' : stats.users.toLocaleString()} change={stats.usersChange} icon={<Users className="text-blue-600" size={24} />} />
+        <StatCard label="Active Content" value={isLoading ? '...' : stats.posts.toLocaleString()} change={stats.postsChange} icon={<FileText className="text-indigo-600" size={24} />} />
+        <StatCard label="Tasks Settings" value={isLoading ? '...' : stats.tasks.toLocaleString()} change={stats.tasksChange} icon={<Settings className="text-emerald-600" size={24} />} />
+        <StatCard label="Assigned Tasks" value={isLoading ? '...' : stats.userTasks.toLocaleString()} change={stats.userTasksChange} icon={<CheckCircle2 className="text-orange-600" size={24} />} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 bg-white p-8 rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden">
           <div className="flex items-center justify-between mb-8">
-            <h3 className="font-bold text-slate-800 text-lg">Workload & Traffic Flux</h3>
+            <h3 className="font-bold text-slate-800 text-lg">Content & Task Velocity (Last 7 Days)</h3>
           </div>
           <div className="h-[350px]">
             {isLoading ? (
@@ -109,19 +178,23 @@ const DashboardView: React.FC = () => {
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={DATA_VISITS}>
+                <AreaChart data={chartData}>
                   <defs>
-                    <linearGradient id="colorVisits" x1="0" y1="0" x2="0" y2="1">
+                    <linearGradient id="colorPosts" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#6366f1" stopOpacity={0.15}/>
                       <stop offset="95%" stopColor="#6366f1" stopOpacity={0}/>
+                    </linearGradient>
+                    <linearGradient id="colorTasks" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.15}/>
+                      <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 10, fill: '#94a3b8', fontWeight: 700}} dy={15} />
                   <YAxis axisLine={false} tickLine={false} tick={{fontSize: 10, fill: '#94a3b8', fontWeight: 700}} />
                   <Tooltip contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)', padding: '12px' }} />
-                  <Area type="monotone" dataKey="visits" stroke="#6366f1" strokeWidth={4} fillOpacity={1} fill="url(#colorVisits)" />
-                  <Area type="monotone" dataKey="posts" stroke="#10b981" strokeWidth={4} fill="transparent" />
+                  <Area type="monotone" dataKey="posts" stroke="#6366f1" strokeWidth={4} fillOpacity={1} fill="url(#colorPosts)" />
+                  <Area type="monotone" dataKey="tasks" stroke="#10b981" strokeWidth={4} fillOpacity={1} fill="url(#colorTasks)" />
                 </AreaChart>
               </ResponsiveContainer>
             )}
@@ -132,7 +205,7 @@ const DashboardView: React.FC = () => {
           <h3 className="font-bold text-slate-800 mb-6 text-lg">Cluster Integrity</h3>
           <div className="space-y-6 flex-1">
             <div className="p-5 bg-indigo-50/50 rounded-2xl border border-indigo-100 group hover:bg-indigo-600 transition-all duration-300">
-              <p className="text-[10px] font-black text-indigo-400 group-hover:text-indigo-200 uppercase mb-1 tracking-widest">Connection Node</p>
+              <p className="text-[10px] font-black text-indigo-400 group-hover:text-indigo-200 uppercase mb-1 tracking-widest">Connection Status</p>
               <p className="text-sm font-bold text-indigo-900 group-hover:text-white truncate">pgrcmurwamszgjsdbgtq.supabase.co</p>
             </div>
           </div>

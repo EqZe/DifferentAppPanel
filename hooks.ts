@@ -19,7 +19,8 @@ export function usePosts() {
       if (error) throw error;
       setState({ data: data || [], loading: false, error: null });
     } catch (err: any) {
-      setState({ data: [], loading: false, error: err.message });
+      const message = err.message?.includes('fetch') ? "Network connection failure. Please check your internet connection." : err.message;
+      setState({ data: [], loading: false, error: message });
     }
   }, []);
 
@@ -37,7 +38,8 @@ export function useCategories() {
       if (error) throw error;
       setState({ data: data || [], loading: false, error: null });
     } catch (err: any) {
-      setState({ data: [], loading: false, error: err.message });
+      const message = err.message?.includes('fetch') ? "Network connection failure. Please check your internet connection." : err.message;
+      setState({ data: [], loading: false, error: message });
     }
   }, []);
 
@@ -55,7 +57,8 @@ export function useTasksMetadata() {
       if (error) throw error;
       setState({ data: data || [], loading: false, error: null });
     } catch (err: any) {
-      setState({ data: [], loading: false, error: err.message });
+      const message = err.message?.includes('fetch') ? "Network connection failure. Please check your internet connection." : err.message;
+      setState({ data: [], loading: false, error: message });
     }
   }, []);
 
@@ -73,7 +76,8 @@ export function useUsers() {
       if (error) throw error;
       setState({ data: data || [], loading: false, error: null });
     } catch (err: any) {
-      setState({ data: [], loading: false, error: err.message });
+      const message = err.message?.includes('fetch') ? "Network connection failure. Please check your internet connection." : err.message;
+      setState({ data: [], loading: false, error: message });
     }
   }, []);
 
@@ -98,7 +102,8 @@ export function useUserTasks() {
       if (error) throw error;
       setState({ data: data || [], loading: false, error: null });
     } catch (err: any) {
-      setState({ data: [], loading: false, error: err.message });
+      const message = err.message?.includes('fetch') ? "Network connection failure. Please check your internet connection." : err.message;
+      setState({ data: [], loading: false, error: message });
     }
   }, []);
 

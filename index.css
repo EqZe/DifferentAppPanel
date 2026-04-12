@@ -1,0 +1,163 @@
+
+/* Global Styles */
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+body {
+    font-family: 'Heebo', 'Inter', sans-serif;
+    background-color: #f8fafc;
+}
+
+/* AI Generated Content Styling */
+
+/* Tables */
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    margin: 2rem 0;
+    border-radius: 1rem;
+    border: 1px solid #e2e8f0;
+    background: white;
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+
+table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    min-width: 600px; /* Ensure table doesn't squash too much on mobile */
+}
+
+th {
+    background-color: #f8fafc;
+    color: #475569;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    padding: 1rem 1.5rem;
+    text-align: left;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+td {
+    padding: 1rem 1.5rem;
+    color: #64748b;
+    font-size: 0.875rem;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: top;
+}
+
+tr:last-child td {
+    border-bottom: none;
+}
+
+tr:hover td {
+    background-color: #f8fafc;
+}
+
+/* Lists */
+ul, ol {
+    margin: 1.5rem 0;
+    padding-left: 1.5rem;
+}
+
+ul {
+    list-style-type: disc;
+}
+
+ol {
+    list-style-type: decimal;
+}
+
+li {
+    margin-bottom: 0.75rem;
+    color: #475569;
+    line-height: 1.6;
+}
+
+li::marker {
+    color: #6366f1;
+    font-weight: bold;
+}
+
+/* Typography in HTML blocks */
+.html-content h3 {
+    color: #1e293b;
+    font-weight: 900;
+    font-size: 1.5rem; /* text-2xl */
+    margin-top: 2.5rem;
+    margin-bottom: 1.5rem;
+    letter-spacing: -0.025em; /* tracking-tight */
+    text-transform: uppercase;
+}
+
+.html-content p {
+    margin-bottom: 1.5rem;
+    line-height: 1.75; /* leading-relaxed */
+    color: #475569; /* text-slate-600 */
+    font-size: 1.125rem; /* text-lg */
+}
+
+.html-content ul, .html-content ol {
+    margin: 1.5rem 0;
+    padding-left: 2rem;
+    color: #475569;
+}
+
+.html-content li {
+    margin-bottom: 1rem;
+    font-size: 1.125rem;
+    line-height: 1.75;
+}
+
+.html-content table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 2rem 0;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 1.5rem;
+    overflow: hidden;
+}
+
+.html-content th {
+    background-color: #f8fafc;
+    color: #1e293b;
+    font-weight: 900;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    padding: 1.25rem;
+    text-align: left;
+    border-bottom: 2px solid #e2e8f0;
+}
+
+.html-content td {
+    padding: 1.25rem;
+    color: #475569;
+    font-size: 1rem;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.html-content .table-wrapper {
+    overflow-x: auto;
+    border-radius: 2rem;
+    border: 1px solid #e2e8f0;
+    margin: 2.5rem 0;
+    box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+}
+
+.html-content img {
+    border-radius: 2.5rem;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+    margin: 3rem auto;
+    display: block;
+    max-width: 100%;
+}
+
+/* Utility for Hebrew/RTL support */
+[dir="auto"] {
+    text-align: start;
+    direction: auto;
+}

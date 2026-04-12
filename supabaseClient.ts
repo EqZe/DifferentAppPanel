@@ -9,12 +9,12 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
-    storageKey: 'operational-hub-auth-token-v3', // Incremented for a clean session state
+    storageKey: 'admin-panel-auth-token',
     storage: window.localStorage,
     flowType: 'pkce'
   },
   global: {
-    headers: { 'x-application-name': 'different-app-admin' },
+    headers: { 'x-application-name': 'admin-panel' },
   },
   // Adding specific db settings to handle timeouts if the library supports it via fetch options
   db: {

@@ -46,6 +46,7 @@ const UsersView: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [userTasks, setUserTasks] = useState<Record<string, UserTask[]>>({});
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   
   // Modals state
@@ -74,11 +75,15 @@ const UsersView: React.FC = () => {
   const fetchData = async () => {
     try {
       setIsLoading(true);
-      const { data: userData } = await supabase.from('users').select('*').order('full_name');
-      const { data: taskData } = await supabase.from('user_tasks').select(`
+      setError(null);
+      const { data: userData, error: userError } = await supabase.from('users').select('*').order('full_name');
+      const { data: taskData, error: taskError } = await supabase.from('user_tasks').select(`
         *,
         tasks_metadata (title)
       `);
+
+      if (userError) throw userError;
+      if (taskError) throw taskError;
 
       if (userData) setUsers(userData);
       
@@ -90,8 +95,10 @@ const UsersView: React.FC = () => {
         });
         setUserTasks(mapping);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Workforce Fetch Error:', err);
+      const message = err.message?.includes('fetch') ? "Network connection failure. Please check your internet connection." : err.message;
+      setError(message || "Failed to load workforce data.");
     } finally {
       setIsLoading(false);
     }
@@ -300,7 +307,7 @@ const UsersView: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-500 font-['Heebo']">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Personnel Directory</h1>
+          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Users</h1>
           <p className="text-slate-500 text-sm">Managed profiles with active travel-triggered tasks.</p>
         </div>
         <button onClick={fetchData} className="flex items-center gap-2 text-indigo-600 bg-white border border-indigo-100 px-5 py-2.5 rounded-2xl text-xs font-bold hover:bg-indigo-600 hover:text-white transition-all shadow-sm">
@@ -308,6 +315,21 @@ const UsersView: React.FC = () => {
           Sync Workforce
         </button>
       </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-100 text-red-600 p-6 rounded-[2rem] flex items-center gap-4 animate-in slide-in-from-top-4 shadow-sm">
+          <AlertTriangle size={24} className="shrink-0" />
+          <div className="flex-1">
+            <p className="text-xs font-black uppercase tracking-widest leading-relaxed">{error}</p>
+          </div>
+          <button 
+            onClick={fetchData}
+            className="px-4 py-2 bg-red-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-red-700 transition-all shadow-lg shadow-red-100"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-sm overflow-hidden min-h-[450px] flex flex-col">
         <div className="p-8 border-b border-slate-100 bg-slate-50/30 flex items-center gap-6">
@@ -422,7 +444,7 @@ const UsersView: React.FC = () => {
           <div className="bg-white rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white/20 flex flex-col max-h-[90vh]">
             <div className="p-8 border-b border-slate-50 flex items-center justify-between bg-slate-50/50 shrink-0">
               <div className="flex flex-col">
-                <h3 className="text-xl font-black text-slate-800 uppercase tracking-widest">Manage Personnel</h3>
+                <h3 className="text-xl font-black text-slate-800 uppercase tracking-widest">Manage Users</h3>
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{formData.full_name}</p>
               </div>
               <button onClick={() => setIsEditModalOpen(false)} className="text-slate-400 hover:text-slate-600 transition-colors p-2"><X size={24} /></button>
@@ -495,7 +517,7 @@ const UsersView: React.FC = () => {
                     <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Contract is Signed</span>
                   </label>
                   <button disabled={isSaving} type="submit" className="w-full bg-slate-900 text-white py-4.5 rounded-2xl font-black uppercase tracking-widest hover:bg-indigo-600 transition-all shadow-2xl shadow-slate-200 disabled:opacity-50">
-                    {isSaving ? 'Syncing...' : 'Update Personnel'}
+                    {isSaving ? 'Saving...' : 'Update User'}
                   </button>
                 </form>
               ) : (
@@ -616,7 +638,7 @@ const UsersView: React.FC = () => {
                               <div className="flex items-center gap-2">
                                 <input 
                                   type="text" 
-                                  value={day.date} 
+                                  value={day.date || ''} 
                                   onChange={(e) => {
                                     const updated = {...extractedSchedule};
                                     updated.schedule.days[key].date = e.target.value;
@@ -652,7 +674,7 @@ const UsersView: React.FC = () => {
                                     <input 
                                       dir="auto"
                                       type="text"
-                                      value={ev.description_he}
+                                      value={ev.description_he || ''}
                                       onChange={(e) => {
                                         const updated = {...extractedSchedule};
                                         updated.schedule.days[key].events[evKey].description_he = e.target.value;
@@ -662,7 +684,7 @@ const UsersView: React.FC = () => {
                                     />
                                     <input 
                                       type="text"
-                                      value={ev.time}
+                                      value={ev.time || ''}
                                       onChange={(e) => {
                                         const updated = {...extractedSchedule};
                                         updated.schedule.days[key].events[evKey].time = e.target.value;
@@ -674,7 +696,7 @@ const UsersView: React.FC = () => {
                                  <input 
                                     dir="auto"
                                     type="text"
-                                    value={ev.description_en}
+                                    value={ev.description_en || ''}
                                     onChange={(e) => {
                                       const updated = {...extractedSchedule};
                                       updated.schedule.days[key].events[evKey].description_en = e.target.value;

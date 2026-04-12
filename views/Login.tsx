@@ -12,6 +12,7 @@ import {
   Eye, 
   EyeOff, 
   ShieldAlert, 
+  Activity,
   Cpu, 
   User as UserIcon, 
   X, 
@@ -72,12 +73,23 @@ const Login: React.FC<LoginProps> = ({ onSuccess }) => {
     setSecurityStatus('Authenticating...');
 
     try {
+      // Restriction: Only specifically authorized users can log in
+      const allowedEmails = ['rachko8@gmail.com'];
+      if (!allowedEmails.includes(email.toLowerCase())) {
+        throw new Error("Access Denied: Your account is not authorized to access this panel.");
+      }
+
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
-      if (authError) throw authError;
+      if (authError) {
+        if (authError.message?.includes('fetch')) {
+          throw new Error("Network connection failure. Please check your internet connection and ensure the database is reachable.");
+        }
+        throw authError;
+      }
 
       if (rememberMe) {
         const updatedAccounts = [...savedAccounts];
@@ -131,11 +143,11 @@ const Login: React.FC<LoginProps> = ({ onSuccess }) => {
           <div className="inline-flex items-center justify-center w-16 h-16 bg-white border border-slate-200 rounded-[1.5rem] text-indigo-600 shadow-xl shadow-indigo-100/50 mb-6">
             <ShieldCheck size={32} />
           </div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tighter uppercase mb-2 text-center w-full">DifferentApp</h1>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tighter uppercase mb-2 text-center w-full">Admin Dashboard</h1>
           <div className="flex items-center justify-center gap-2 w-full">
             <div className="px-3 py-1 bg-white border border-slate-200 rounded-full flex items-center gap-2 shadow-sm">
               <div className={`w-1.5 h-1.5 rounded-full ${isSuccess ? 'bg-emerald-500' : 'bg-indigo-500'} animate-pulse`} />
-              <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{securityStatus}</span>
+              <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{isSuccess ? 'Success' : 'Ready'}</span>
             </div>
           </div>
         </div>
@@ -209,7 +221,7 @@ const Login: React.FC<LoginProps> = ({ onSuccess }) => {
                 )}
                 
                 <div className="space-y-2">
-                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Personnel ID</label>
+                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Email Address</label>
                   <div className="relative group/input">
                     <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
                       <Mail className="text-slate-300 group-focus-within/input:text-indigo-500 transition-colors" size={18} />
@@ -218,16 +230,16 @@ const Login: React.FC<LoginProps> = ({ onSuccess }) => {
                       required 
                       name="email"
                       type="email" 
-                      value={email} 
+                      value={email || ''} 
                       onChange={(e) => setEmail(e.target.value)} 
                       className="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-12 pr-6 py-4 text-sm text-slate-900 focus:ring-8 focus:ring-indigo-500/5 focus:border-indigo-300 outline-none transition-all placeholder:text-slate-300 shadow-inner" 
-                      placeholder="admin@ops.node" 
+                      placeholder="admin@example.com" 
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Access Cipher</label>
+                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Password</label>
                   <div className="relative group/input">
                     <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
                       <Lock className="text-slate-300 group-focus-within/input:text-indigo-500 transition-colors" size={18} />
@@ -236,7 +248,7 @@ const Login: React.FC<LoginProps> = ({ onSuccess }) => {
                       required 
                       name="password"
                       type={showPassword ? "text" : "password"} 
-                      value={password} 
+                      value={password || ''} 
                       onChange={(e) => setPassword(e.target.value)} 
                       className="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-12 pr-12 py-4 text-sm text-slate-900 focus:ring-8 focus:ring-indigo-500/5 focus:border-indigo-300 outline-none transition-all placeholder:text-slate-300 shadow-inner" 
                       placeholder="••••••••" 
@@ -262,7 +274,7 @@ const Login: React.FC<LoginProps> = ({ onSuccess }) => {
                       />
                       <CheckCircle2 size={12} className="absolute text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none" />
                     </div>
-                    <span className="text-[10px] font-black text-slate-400 group-hover/check:text-indigo-600 transition-colors uppercase tracking-widest">Persist Secure Link</span>
+                    <span className="text-[10px] font-black text-slate-400 group-hover/check:text-indigo-600 transition-colors uppercase tracking-widest">Remember me</span>
                   </label>
                 </div>
 
@@ -279,17 +291,17 @@ const Login: React.FC<LoginProps> = ({ onSuccess }) => {
                     {loading ? (
                       <>
                         <Loader2 className="animate-spin" size={18} />
-                        <span>Synchronizing</span>
+                        <span>Signing in...</span>
                       </>
                     ) : isSuccess ? (
                       <>
-                        <ShieldHalf size={18} className="animate-in zoom-in duration-500" />
-                        <span>Authorized</span>
+                        <CheckCircle2 size={18} className="animate-in zoom-in duration-500" />
+                        <span>Success</span>
                       </>
                     ) : (
                       <>
-                        <Fingerprint size={18} className="group-hover:animate-pulse transition-all" />
-                        <span>Establish Access</span>
+                        <UserIcon size={18} className="group-hover:animate-pulse transition-all" />
+                        <span>Sign In</span>
                       </>
                     )}
                   </div>
@@ -299,19 +311,19 @@ const Login: React.FC<LoginProps> = ({ onSuccess }) => {
 
             <div className="mt-12 pt-8 border-t border-slate-100 flex items-center justify-between text-slate-400">
                <div className="flex items-center gap-2">
-                  <Cpu size={14} className="opacity-50" />
-                  <span className="text-[9px] font-black uppercase tracking-tighter">System Node v2.0</span>
+                  <Activity size={14} className="opacity-50" />
+                  <span className="text-[9px] font-black uppercase tracking-tighter">System Version 2.0</span>
                </div>
                <div className="flex items-center gap-1">
-                  <ShieldCheck size={14} className="text-emerald-400/50" />
-                  <span className="text-[9px] font-black uppercase tracking-tighter">Verified Protocol</span>
+                  <CheckCircle2 size={14} className="text-emerald-400/50" />
+                  <span className="text-[9px] font-black uppercase tracking-tighter">Secure Connection</span>
                </div>
             </div>
           </div>
         </div>
 
         <p className="text-center text-slate-300 text-[9px] mt-10 font-black uppercase tracking-[0.6em] select-none">
-          Secure Administrative Gateway
+          Administrative Access
         </p>
       </div>
     </div>

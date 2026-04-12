@@ -1,5 +1,5 @@
 {
-  "name": "DifferentApp",
-  "description": "A high-performance, modern React admin dashboard for managing operational data with integrated AI assistance.",
+  "name": "Admin Dashboard",
+  "description": "A comprehensive administrative panel for managing content, tasks, users, and AI-powered PDF insights.",
   "requestFramePermissions": []
 }

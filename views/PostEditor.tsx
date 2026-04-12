@@ -1,10 +1,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Save, ChevronLeft, Trash2, Image as ImageIcon, Type, Code, Loader2, Heading, ArrowUp, ArrowDown, AlertCircle, CheckCircle, Globe, Lock, Eye, EyeOff, LayoutPanelTop, Images, Plus, GripVertical, Link as LinkIcon, AlignLeft } from 'lucide-react';
+import { Save, ChevronLeft, Trash2, Image as ImageIcon, Type, Code, Loader2, Heading, ArrowUp, ArrowDown, AlertCircle, CheckCircle, Globe, Lock, Eye, EyeOff, LayoutPanelTop, Images, Plus, GripVertical, Link as LinkIcon, AlignLeft, Sparkles } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { Post, PostBlock, Category } from '../types';
 import { useCategories } from '../hooks';
+import { reconstructPostContent } from '../geminiService';
 
 const PostEditorView: React.FC = () => {
   const { id } = useParams();
@@ -17,13 +18,15 @@ const PostEditorView: React.FC = () => {
     title: '',
     is_published: false,
     visibility: 'public',
-    category_id: undefined
+    category_id: undefined,
+    cover_image: ''
   });
   const [blocks, setBlocks] = useState<Partial<PostBlock>[]>([]);
   
   // UI State
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isReconstructing, setIsReconstructing] = useState(false);
   const [message, setMessage] = useState<{ text: string, type: 'success' | 'error' } | null>(null);
 
   useEffect(() => {
@@ -79,6 +82,7 @@ const PostEditorView: React.FC = () => {
         is_published: post.is_published,
         visibility: post.visibility,
         category_id: post.category_id && post.category_id !== "" ? post.category_id : null,
+        cover_image: post.cover_image || null,
       };
 
       let activePostId = id;
@@ -134,6 +138,36 @@ const PostEditorView: React.FC = () => {
     }
   };
 
+  const handleCopywriterMode = async () => {
+    if (blocks.length === 0) {
+      setMessage({ text: "No content to reconstruct.", type: 'error' });
+      return;
+    }
+
+    setIsReconstructing(true);
+    setMessage(null);
+
+    try {
+      const result = await reconstructPostContent(post.title || '', blocks);
+      
+      if (result.title) {
+        setPost(prev => ({ ...prev, title: result.title }));
+      }
+      
+      if (result.blocks && Array.isArray(result.blocks)) {
+        setBlocks(result.blocks);
+      }
+
+      setMessage({ text: "Content Reconstructed Successfully", type: 'success' });
+    } catch (err: any) {
+      console.error('[Editor] Reconstruction Error:', err);
+      setMessage({ text: `AI Error: ${err.message}`, type: 'error' });
+    } finally {
+      setIsReconstructing(false);
+      setTimeout(() => setMessage(null), 3000);
+    }
+  };
+
   const addBlock = (type: string) => {
     let initialData = {};
     if (type === 'text') initialData = { html: '<h3></h3><p></p>' };
@@ -153,12 +187,29 @@ const PostEditorView: React.FC = () => {
 
   // Resilient HTML parsing for the H3/P Text Block
   const parseTextBlock = (html: string = '') => {
-    const h3Match = html.match(/<h3>(.*?)<\/h3>/);
-    const pMatch = html.match(/<p>(.*?)<\/p>/);
-    return {
-      heading: h3Match ? h3Match[1] : '',
-      paragraph: pMatch ? pMatch[1] : html.replace(/<[^>]*>/g, '')
-    };
+    const h3Match = html.match(/<h3[^>]*>([\s\S]*?)<\/h3>/i);
+    const heading = h3Match ? h3Match[1].trim() : '';
+    
+    let body = html;
+    if (h3Match) {
+      body = html.replace(h3Match[0], '');
+    }
+    
+    const pMatches = [...body.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)];
+    let paragraph = '';
+    
+    if (pMatches.length > 0) {
+      paragraph = pMatches.map(m => m[1].trim()).join('\n\n');
+    } else {
+      paragraph = body.replace(/<[^>]*>/g, '').trim();
+    }
+    
+    return { heading, paragraph };
+  };
+
+  const formatTextBlock = (heading: string, paragraph: string) => {
+    const pTags = paragraph.split('\n').filter(p => p.trim()).map(p => `<p>${p.trim()}</p>`).join('');
+    return `<h3>${heading}</h3>${pTags}`;
   };
 
   const moveBlock = (idx: number, direction: 'up' | 'down') => {
@@ -176,7 +227,7 @@ const PostEditorView: React.FC = () => {
   if (isLoading) return (
     <div className="h-full flex flex-col items-center justify-center p-20 text-slate-400">
       <Loader2 className="animate-spin text-indigo-600 mb-4" size={48} />
-      <p className="font-black uppercase text-[10px] tracking-widest">Compiling Operation Node...</p>
+      <p className="font-black uppercase text-[10px] tracking-widest">Loading Post...</p>
     </div>
   );
 
@@ -199,12 +250,20 @@ const PostEditorView: React.FC = () => {
             </div>
           )}
           <button 
+            onClick={handleCopywriterMode} 
+            disabled={isReconstructing || isSaving}
+            className="flex items-center gap-3 bg-indigo-50 text-indigo-600 px-6 py-3 rounded-2xl font-black uppercase tracking-widest hover:bg-indigo-100 disabled:opacity-50 transition-all border border-indigo-100 active:scale-95"
+          >
+            {isReconstructing ? <Loader2 className="animate-spin" size={18} /> : <Sparkles size={18} />}
+            {isReconstructing ? 'Reconstructing...' : 'Copywriter Mode'}
+          </button>
+          <button 
             onClick={handleSave} 
-            disabled={isSaving} 
+            disabled={isSaving || isReconstructing} 
             className="flex items-center gap-3 bg-slate-900 text-white px-8 py-3 rounded-2xl font-black uppercase tracking-widest hover:bg-indigo-600 disabled:opacity-50 transition-all shadow-xl shadow-indigo-200/50 active:scale-95"
           >
             {isSaving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-            {isSaving ? 'Synchronizing' : 'Commit Changes'}
+            {isSaving ? 'Saving...' : 'Save Changes'}
           </button>
         </div>
       </div>
@@ -218,9 +277,38 @@ const PostEditorView: React.FC = () => {
             dir="auto"
             value={post.title}
             onChange={e => setPost(prev => ({ ...prev, title: e.target.value }))}
-            placeholder="Document Protocol Name..."
+            placeholder="Post Title..."
             className="text-4xl lg:text-5xl font-black w-full border-none focus:ring-0 p-0 text-slate-900 leading-tight outline-none placeholder:text-slate-100 transition-all focus:placeholder:text-transparent"
           />
+        </div>
+
+        <div className="space-y-6 pt-10 border-t border-slate-50">
+          <div className="flex flex-col md:flex-row gap-10">
+            <div className="flex-1 space-y-4">
+              <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Cover Asset Deployment</label>
+              <div className="flex items-center gap-4 bg-slate-50 p-6 rounded-3xl border border-slate-100 shadow-inner group focus-within:ring-4 focus-within:ring-indigo-500/5 transition-all">
+                <LinkIcon size={18} className="text-slate-300 group-focus-within:text-indigo-400 transition-colors" />
+                <input 
+                  type="text" 
+                  value={post.cover_image || ''}
+                  onChange={e => setPost(prev => ({ ...prev, cover_image: e.target.value }))}
+                  className="flex-1 bg-transparent border-none focus:ring-0 text-sm font-mono text-indigo-600 outline-none placeholder:text-slate-200"
+                  placeholder="Primary Cover URL..."
+                />
+              </div>
+            </div>
+            
+            {post.cover_image && (
+              <div className="w-full md:w-64 h-40 rounded-3xl overflow-hidden border border-slate-200 bg-slate-50 shadow-inner p-2 animate-in zoom-in-95">
+                <img 
+                  src={post.cover_image} 
+                  alt="cover preview" 
+                  className="w-full h-full object-cover rounded-2xl" 
+                  onError={(e) => (e.currentTarget.style.display = 'none')} 
+                />
+              </div>
+            )}
+          </div>
         </div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pt-10 border-t border-slate-50">
@@ -259,7 +347,7 @@ const PostEditorView: React.FC = () => {
               className={`w-full py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border flex items-center justify-center gap-2 ${post.is_published ? 'bg-emerald-50 text-emerald-600 border-emerald-100 shadow-inner' : 'bg-slate-50 text-slate-400 border-slate-200'}`}
             >
               {post.is_published ? <Eye size={16} /> : <EyeOff size={16} />}
-              {post.is_published ? 'Production' : 'Draft Protocol'}
+              {post.is_published ? 'Published' : 'Draft'}
             </button>
           </div>
         </div>
@@ -316,7 +404,7 @@ const PostEditorView: React.FC = () => {
                         type="text" 
                         dir="auto"
                         value={heading}
-                        onChange={(e) => updateBlockData(idx, { html: `<h3>${e.target.value}</h3><p>${paragraph}</p>` })}
+                        onChange={(e) => updateBlockData(idx, { html: formatTextBlock(e.target.value, paragraph) })}
                         className="w-full text-2xl font-black bg-slate-50/30 border border-slate-100 rounded-2xl px-6 py-5 text-slate-800 outline-none focus:bg-white focus:ring-8 focus:ring-indigo-500/5 transition-all placeholder:text-slate-100 shadow-inner"
                         placeholder="Automatic Section Title..."
                       />
@@ -330,7 +418,7 @@ const PostEditorView: React.FC = () => {
                         rows={6}
                         dir="auto"
                         value={paragraph}
-                        onChange={(e) => updateBlockData(idx, { html: `<h3>${heading}</h3><p>${e.target.value}</p>` })}
+                        onChange={(e) => updateBlockData(idx, { html: formatTextBlock(heading, e.target.value) })}
                         className="w-full text-lg font-medium bg-slate-50/30 border border-slate-100 rounded-3xl px-8 py-8 text-slate-600 outline-none focus:bg-white focus:ring-8 focus:ring-indigo-500/5 transition-all resize-none leading-relaxed placeholder:text-slate-100 shadow-inner"
                         placeholder="Compose content payload..."
                       />
@@ -368,7 +456,7 @@ const PostEditorView: React.FC = () => {
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2 ml-2">Binary Content Injection</label>
                     <textarea 
                       rows={10}
-                      value={block.data?.content || ''}
+                      value={block.data?.content || block.data?.html || ''}
                       onChange={(e) => updateBlockData(idx, { content: e.target.value })}
                       className="w-full font-mono text-xs bg-slate-900 text-emerald-400 p-10 rounded-[2.5rem] border-none focus:ring-8 focus:ring-indigo-500/10 outline-none resize-none shadow-2xl"
                       placeholder="<!-- Custom Element Logic -->"

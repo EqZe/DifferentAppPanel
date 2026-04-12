@@ -103,7 +103,7 @@ const UserTasksDashboard: React.FC = () => {
               type="text" 
               dir="auto"
               placeholder="Filter by user, task title or city..." 
-              value={searchQuery} 
+              value={searchQuery || ''} 
               onChange={(e) => setSearchQuery(e.target.value)} 
               className="w-full bg-white border border-slate-200 rounded-2xl pl-12 pr-4 py-3 text-sm outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all shadow-sm"
             />
@@ -127,7 +127,7 @@ const UserTasksDashboard: React.FC = () => {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/50 border-b border-slate-100">
-                <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Assigned Personnel</th>
+                <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Assigned User</th>
                 <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Task Identifier</th>
                 <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Timeline</th>
                 <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
